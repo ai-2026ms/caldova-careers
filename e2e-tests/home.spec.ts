@@ -51,4 +51,48 @@ test.describe('Open roles listing', () => {
             .analyze();
         expect(results.violations).toEqual([]);
     });
+
+    test('filters roles by department and location', async ({ page }) => {
+        await page.goto('/');
+
+        await test.step('filters by department', async () => {
+            await page.getByRole('checkbox', { name: 'Technology', exact: true }).check();
+            await expect(page.getByTestId('role-card')).toHaveCount(2);
+        });
+
+        await test.step('combines department and location filters', async () => {
+            await page.getByRole('checkbox', { name: 'Remote (US & Canada)', exact: true }).check();
+            await expect(page.getByTestId('role-card')).toHaveCount(2);
+
+            await page.getByRole('checkbox', { name: 'Technology', exact: true }).uncheck();
+            await page.getByRole('checkbox', { name: 'Remote (US & Canada)', exact: true }).uncheck();
+        });
+
+        await test.step('filters by location', async () => {
+            await page.getByRole('checkbox', { name: 'Woodinville, WA, USA', exact: true }).check();
+            await expect(page.getByTestId('role-card')).toHaveCount(3);
+        });
+
+        await test.step('resets filters', async () => {
+            await page.getByTestId('filter-reset').click();
+            await expect(page.getByTestId('role-card')).toHaveCount(expectedRoleCount);
+        });
+    });
+
+    test('shows an empty state for filter combinations with no matches', async ({ page }) => {
+        await page.goto('/');
+
+        await page.getByRole('checkbox', { name: 'Technology', exact: true }).check();
+        await page.getByRole('checkbox', { name: 'Mumbai, India', exact: true }).check();
+
+        await expect(page.getByTestId('roles-grid')).toBeHidden();
+        await expect(page.getByText(
+            'No roles match the selected department and location filters. Try adjusting or resetting the filters.',
+            { exact: true },
+        )).toBeVisible();
+
+        await page.getByTestId('filter-reset').click();
+        await expect(page.getByTestId('roles-grid')).toBeVisible();
+        await expect(page.getByTestId('role-card')).toHaveCount(expectedRoleCount);
+    });
 });

@@ -3,7 +3,8 @@ import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import RoleCard from '../components/RoleCard.astro';
 import EmptyState from '../components/EmptyState.astro';
-import { sortByNewest } from '../lib/jobs';
+import RoleFilters from '../components/RoleFilters.astro';
+import { getDepartments, getLocations, sortByNewest } from '../lib/jobs';
 import type { Job } from '../types/job';
 
 export const prerender = true;
@@ -12,6 +13,8 @@ const entries = await getCollection('jobs');
 const jobs: Job[] = sortByNewest(
     entries.map((entry) => ({ slug: entry.id, ...entry.data })),
 );
+const departments = getDepartments(jobs);
+const locations = getLocations(jobs);
 ---
 
 <Layout title="Caldova Careers — Open roles">
@@ -26,15 +29,87 @@ const jobs: Job[] = sortByNewest(
 
     <h2 class="text-2xl font-medium mb-6 text-slate-100">Open roles</h2>
 
+    {jobs.length > 0 && (
+      <RoleFilters departments={departments} locations={locations} />
+    )}
+
     {jobs.length === 0 ? (
       <EmptyState text="There are no open roles right now. Check back soon." />
     ) : (
-      <div
-        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
-        data-testid="roles-grid"
-      >
-        {jobs.map((job) => <RoleCard job={job} />)}
-      </div>
+      <>
+        <div
+          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+          data-testid="roles-grid"
+        >
+          {jobs.map((job) => <RoleCard job={job} />)}
+        </div>
+        <div id="filter-empty-state" hidden>
+          <EmptyState text="No roles match the selected department and location filters. Try adjusting or resetting the filters." />
+        </div>
+      </>
+    )}
+
+    {jobs.length > 0 && (
+      <script id="role-filter-data" type="application/json" set:html={JSON.stringify(jobs)} />
     )}
   </div>
+
+  {jobs.length > 0 && (
+    <script>
+      import { filterJobs } from '../lib/jobs';
+      import type { Job } from '../types/job';
+
+      const dataElement = document.querySelector<HTMLScriptElement>('#role-filter-data');
+      const jobs = JSON.parse(dataElement?.textContent ?? '[]') as Job[];
+      const grid = document.querySelector<HTMLElement>('[data-testid="roles-grid"]');
+      const emptyState = document.querySelector<HTMLElement>('#filter-empty-state');
+      const departmentInputs = document.querySelectorAll<HTMLInputElement>('input[name="department"]');
+      const locationInputs = document.querySelectorAll<HTMLInputElement>('input[name="location"]');
+      const resetButton = document.querySelector<HTMLButtonElement>('[data-testid="filter-reset"]');
+      const allCards = [...document.querySelectorAll<HTMLElement>('[data-testid="role-card"]')];
+
+      /**
+       * Collect checked values from a filter group.
+       *
+       * @param inputs - The checkbox inputs belonging to one filter group.
+       * @returns The values of the checked inputs.
+       */
+      function checkedValues(inputs: NodeListOf<HTMLInputElement>): string[] {
+        return [...inputs]
+          .filter((input) => input.checked)
+          .map((input) => input.value);
+      }
+
+      /**
+       * Apply the current selections to the roles grid and its empty state.
+       */
+      function applyFilters(): void {
+        const departments = checkedValues(departmentInputs);
+        const locations = checkedValues(locationInputs);
+        const visibleJobs = filterJobs(jobs, departments, locations);
+        const visibleSlugs = new Set(visibleJobs.map((job) => job.slug));
+        if (grid) {
+          const visibleCards = allCards.filter((card) =>
+            visibleSlugs.has(card.dataset.jobId ?? '')
+          );
+          grid.replaceChildren(...visibleCards);
+          grid.hidden = visibleCards.length === 0;
+        }
+        if (emptyState) {
+          emptyState.hidden = visibleJobs.length !== 0;
+        }
+      }
+
+      [...departmentInputs, ...locationInputs].forEach((input) => {
+        input.addEventListener('change', applyFilters);
+      });
+
+      resetButton?.addEventListener('click', () => {
+        [...departmentInputs, ...locationInputs].forEach((input) => {
+          input.checked = false;
+        });
+        applyFilters();
+      });
+    </script>
+  )}
 </Layout>

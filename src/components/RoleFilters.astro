@@ -1,0 +1,60 @@
+---
+/** Props used to render the available department and location filter options. */
+interface Props {
+  /** Unique department options derived from the current roles. */
+  departments: string[];
+  /** Unique location options derived from the current roles. */
+  locations: string[];
+}
+
+const { departments, locations } = Astro.props;
+---
+
+<div
+  class="mb-8 rounded-xl border border-slate-700 bg-slate-800/50 p-5"
+  data-testid="role-filters"
+>
+  <div class="grid gap-6 md:grid-cols-2">
+    <fieldset data-testid="department-filter">
+      <legend class="mb-3 text-sm font-semibold text-slate-100">Department</legend>
+      <div class="flex flex-wrap gap-3">
+        {departments.map((department) => (
+          <label class="flex cursor-pointer items-center gap-2 rounded-md border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:border-blue-500">
+            <input
+              type="checkbox"
+              name="department"
+              value={department}
+              class="h-4 w-4 accent-blue-600"
+            />
+            <span>{department}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+
+    <fieldset data-testid="location-filter">
+      <legend class="mb-3 text-sm font-semibold text-slate-100">Location</legend>
+      <div class="flex flex-wrap gap-3">
+        {locations.map((location) => (
+          <label class="flex cursor-pointer items-center gap-2 rounded-md border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:border-blue-500">
+            <input
+              type="checkbox"
+              name="location"
+              value={location}
+              class="h-4 w-4 accent-blue-600"
+            />
+            <span>{location}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  </div>
+
+  <button
+    type="button"
+    data-testid="filter-reset"
+    class="mt-5 rounded-md border border-slate-600 px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-blue-500 hover:text-blue-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+  >
+    Reset filters
+  </button>
+</div>
